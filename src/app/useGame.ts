@@ -1,66 +1,81 @@
 import { useEffect, useState } from "react";
-import type { LayerMode, Point, Pose } from "@/shared/types";
 import {
   currentRun,
-  getRoom,
+  getDoor,
   hasFinding,
   isOpen,
+  liveRecords,
   loadGame,
+  moveFixture,
+  rotateAnalyzer,
   saveGame,
+  submitMeasure,
+  switchSeat,
+  tryCollect,
   updateRun,
-  collect,
-  freshRun,
 } from "@/features/progress";
-import { inspect, scan } from "@/features/clues";
-import { validDetent } from "@/features/mechanism";
+import type { SubmitInput } from "@/features/progress";
+import { jointCheck } from "@/features/measure";
+
 export function useGame() {
   const [game, setGame] = useState(loadGame);
-  const [mode, setMode] = useState<LayerMode>("combined");
-  const [zoom, setZoom] = useState(1);
   const [saved, setSaved] = useState(true);
-  const room = getRoom(game.active);
+  const [collectOk, setCollectOk] = useState<boolean | null>(null);
+  const door = getDoor(game.active);
   const run = currentRun(game);
-  const reading = inspect(room, run, mode);
-  const collected = hasFinding(game, room.id);
+  const live = liveRecords(run);
+  const check = jointCheck(door, run.detent, live);
+  const collected = hasFinding(game, door.id);
+
   useEffect(() => {
     setSaved(saveGame(game));
   }, [game]);
+
   const select = (id: string) => {
     if (!isOpen(game, id)) return;
     setGame((prev) => ({ ...prev, active: id }));
-    setMode("combined");
-    setZoom(1);
+    setCollectOk(null);
   };
-  const pose = (value: Pose) =>
-    setGame((prev) => updateRun(prev, { pose: value }));
-  const setRail = (rail: number) => {
-    if (validDetent(rail)) setGame((prev) => updateRun(prev, { rail }));
+  const rotate = (angle: number) =>
+    setGame((prev) =>
+      updateRun(prev, {
+        ...rotateAnalyzer(currentRun(prev), getDoor(prev.active), angle),
+      }),
+    );
+  const submit = (input: SubmitInput) => {
+    setCollectOk(null);
+    setGame((prev) => updateRun(prev, submitMeasure(currentRun(prev), input)));
   };
-  const onScan = (point?: Point) =>
-    setGame((prev) => {
-      const finding = scan(getRoom(prev.active), currentRun(prev), mode, point);
-      return finding ? collect(prev, finding) : prev;
-    });
+  const move = (detent: number) => {
+    setCollectOk(null);
+    setGame((prev) => updateRun(prev, moveFixture(currentRun(prev), detent)));
+  };
+  const swap = () => setGame((prev) => updateRun(prev, switchSeat(currentRun(prev))));
+  const hint = () =>
+    setGame((prev) =>
+      updateRun(prev, { hints: currentRun(prev).hints + 1 }),
+    );
+  const collect = () => {
+    const result = tryCollect(game, door, check.keyGuess);
+    setGame(result.game);
+    setCollectOk(result.ok);
+  };
+
   return {
     game,
-    mode,
-    setMode,
-    zoom,
-    setZoom,
-    saved,
-    room,
+    door,
     run,
-    reading,
+    live,
+    check,
     collected,
+    saved,
+    collectOk,
     select,
-    pose,
-    setRail,
-    onScan,
-    reset: () =>
-      setGame((prev) => updateRun(prev, { pose: freshRun(prev.active).pose })),
-    hint: () =>
-      setGame((prev) =>
-        updateRun(prev, { hints: Math.min(3, currentRun(prev).hints + 1) }),
-      ),
+    rotate,
+    submit,
+    move,
+    swap,
+    hint,
+    collect,
   };
 }

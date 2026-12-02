@@ -1,12 +1,19 @@
-export { getRoom, rooms } from "./model/rooms";
+export { getDoor, doors } from "./model/doors";
 export {
   freshRun,
+  freshGame,
   isOpen,
   hasFinding,
   currentRun,
   updateRun,
-  collect,
+  rotateAnalyzer,
+  submitMeasure,
+  moveFixture,
+  switchSeat,
+  liveRecords,
+  tryCollect,
 } from "./model/game";
+export type { SubmitInput } from "./model/game";
 export { loadGame, saveGame } from "./lib/storage";
-export { RoomMap } from "./ui/RoomMap";
+export { DoorMap } from "./ui/DoorMap";
 export { Archive } from "./ui/Archive";

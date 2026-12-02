@@ -1,15 +1,21 @@
-import { AudioLines, BookOpen, CircleCheck, ChevronRight } from "lucide-react";
-import { FilterControls } from "@/features/filter";
-import { RailControl } from "@/features/mechanism";
-import { LayerControls } from "@/features/patterns";
-import { Readout } from "@/features/clues";
-import { Archive, RoomMap, rooms } from "@/features/progress";
+import {
+  AudioLines,
+  BookOpen,
+  ChevronRight,
+  CircleCheck,
+  DoorOpen,
+  Repeat,
+} from "lucide-react";
+import { AnalyzerControl, TubeStage, TUBES } from "@/features/optics";
+import { FixtureControl } from "@/features/fixture";
+import { CheckPanel, SubmitForm } from "@/features/measure";
+import { Archive, DoorMap, doors } from "@/features/progress";
 import { useGame } from "./useGame";
-import { Stage } from "./Stage";
 
 export function App() {
   const s = useGame();
-  const next = rooms[rooms.findIndex((room) => room.id === s.room.id) + 1];
+  const next = doors[doors.findIndex((door) => door.id === s.door.id) + 1];
+  const tube = TUBES[s.run.activeSeat];
   return (
     <>
       <header className="topbar">
@@ -19,7 +25,7 @@ export function App() {
           </span>
           <div>
             <h1>条纹档案</h1>
-            <p>FRINGE ARCHIVE</p>
+            <p>FRINGE ARCHIVE · 双筒机关</p>
           </div>
         </div>
         <span className="save-state">
@@ -29,60 +35,98 @@ export function App() {
       </header>
       <main className="layout">
         <aside className="left-rail">
-          <RoomMap game={s.game} onSelect={s.select} />
-          <Archive findings={s.game.findings} />
+          <DoorMap game={s.game} onSelect={s.select} />
+          <Archive findings={s.game.findings} run={s.run} />
         </aside>
         <section className="work">
           <header className="room-title">
             <div>
               <p>
-                档案室 <ChevronRight size={12} /> {s.room.code}
+                机关门 <ChevronRight size={12} /> {s.door.code}
               </p>
-              <h2>{s.room.name}</h2>
+              <h2>{s.door.name}</h2>
             </div>
             <span className="material">
-              <BookOpen size={15} /> {s.room.material}
+              <BookOpen size={15} /> {s.door.material}
             </span>
           </header>
-          <Stage
-            key={s.room.id}
-            room={s.room}
+          <p className="door-brief">{s.door.brief}</p>
+          <div className="turn-banner">
+            <span>
+              第 {s.run.turn} 轮 · 当前观测位：
+              <strong>
+                {tube.name}（{s.run.activeSeat === "A" ? "玩家一" : "玩家二"}）
+              </strong>
+            </span>
+            <button onClick={s.swap}>
+              <Repeat size={15} /> 换位
+            </button>
+          </div>
+          <TubeStage
+            key={s.door.id}
+            door={s.door}
             run={s.run}
-            mode={s.mode}
-            zoom={s.zoom}
-            ready={s.reading.ready}
-            onZoom={s.setZoom}
-            onPose={s.pose}
-            onScan={s.onScan}
+            onAnalyzer={s.rotate}
           />
           <footer className="stage-footer">
             <span>
-              <i className={s.reading.ready ? "ready-dot" : ""} />
-              {s.reading.ready ? "印记可辨识" : "滤片待校合"}
+              <i className={s.check.unique ? "ready-dot" : ""} />
+              {s.collected
+                ? "锁芯已开启"
+                : s.check.unique
+                  ? "共同证据支持唯一钥纹"
+                  : `两筒互证不足，尚缺 ${s.check.missing} 处`}
             </span>
+            {!s.collected && (
+              <button
+                className="scan-button collect"
+                disabled={!s.check.unique}
+                onClick={s.collect}
+              >
+                <DoorOpen size={16} /> 在观察台采证开门
+              </button>
+            )}
             {s.collected && next && (
               <button className="next" onClick={() => s.select(next.id)}>
-                进入{next.name}
+                前往{next.name}
                 <ChevronRight size={16} />
               </button>
             )}
-            {s.game.findings.length === rooms.length && (
-              <strong>全部档案室已解锁</strong>
-            )}
+            {s.collected && !next && <strong>全部机关门已开启</strong>}
           </footer>
+          {s.collectOk === false && !s.collected && (
+            <p className="collect-fail" role="alert">
+              钥纹与锁芯不符——公开记录里可能有对错格的读数，请复核后再采证。
+            </p>
+          )}
         </section>
         <aside className="instrument" aria-label="操作面板">
-          <LayerControls mode={s.mode} onMode={s.setMode} />
-          <FilterControls pose={s.run.pose} onPose={s.pose} onReset={s.reset} />
-          <RailControl rail={s.run.rail} onRail={s.setRail} />
-          <Readout
-            room={s.room}
+          <AnalyzerControl
+            seat={s.run.activeSeat}
+            angle={s.run.analyzer[s.run.activeSeat]}
+            sweep={s.run.sweepAccum[s.run.activeSeat]}
+            onAngle={s.rotate}
+          />
+          {!s.collected && (
+            <SubmitForm
+              key={`${s.door.id}-${s.run.activeSeat}`}
+              door={s.door}
+              run={s.run}
+              onSubmit={s.submit}
+            />
+          )}
+          <FixtureControl
+            detent={s.run.detent}
+            liveCount={s.live.length}
+            onMove={s.move}
+          />
+          <CheckPanel
+            door={s.door}
+            detent={s.run.detent}
+            records={s.live}
             hints={s.run.hints}
-            ready={s.reading.ready}
-            collected={s.collected}
-            quality={s.reading.quality}
+            failedCollects={s.run.failedCollects}
             onHint={s.hint}
-            onScan={() => s.onScan()}
           />
         </aside>
       </main>
